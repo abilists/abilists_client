@@ -10,37 +10,45 @@ APP_PATH_FROM_WAR="/home/njoonk/git/abilists_client/build/libs/ROOT.war"
 
 USER_ID=njoonk
 
-M_VERSION="2.0.0.0"
+M_VERSION="2.0.0.1"
 
 build_fuc () { 
+    set -e
+    # Client packages every jar in libs. Remove old copies before the new buildJar files are copied.
+    rm -f ~/git/abilists_client/libs/base_bean-*.jar
+    rm -f ~/git/abilists_client/libs/base_core-*.jar
+    rm -f ~/git/abilists_client/libs/abilists_bean-*.jar
+    rm -f ~/git/abilists_client/libs/abilists_core-*.jar
+    rm -f ~/git/abilists_client/libs/abilists_plugins-*.jar
+    rm -f ~/git/abilists_client/libs/abilists_apps-*.jar
     printf "Starting base_bean."
     cd ~/git/base_bean
-    gradle clean build
+    gradle clean build -x test publishToMavenLocal
     gradle buildJar
     
     printf "Starting base_core."
     cd ~/git/base_core
-    gradle clean build
+    gradle clean build -x test publishToMavenLocal
     gradle buildJar
     
     printf "Starting abilists_bean."
     cd ~/git/abilists_bean
-    gradle clean build
+    gradle clean build -x test publishToMavenLocal
     gradle -Pmversion=${M_VERSION} buildJar
 
     printf "Starting abilists_core."
     cd ~/git/abilists_core
-    gradle clean build -x test
+    gradle clean build -x test publishToMavenLocal
     gradle -Pmversion=${M_VERSION} buildJar
 
     printf "Starting abilists_plugins."
     cd ~/git/abilists_plugins
-    gradle -b ./probuild.gradle clean build -x test
+    gradle -b ./probuild.gradle clean build -x test publishToMavenLocal
     gradle -b ./probuild.gradle buildJar
 
     printf "Starting abilists_apps."
     cd ~/git/abilists_apps
-    gradle -b ./probuild.gradle -Pmversion=${M_VERSION} clean build -x test
+    gradle -b ./probuild.gradle -Pmversion=${M_VERSION} clean build -x test publishToMavenLocal
     gradle -b ./probuild.gradle -Pmversion=${M_VERSION} buildJar
 
     printf "Starting abilists_client. parameter count : $#, all parameter=$@, option=$1"
@@ -89,10 +97,18 @@ start_fuc () {
 
 case "$1" in
 build)
+    if [ -z "$2" ]; then
+        echo "Usage: $0 {all|build|start|stop} {develop|staging|product}"
+        exit 1
+    fi
     build_fuc $2
 ;;
 
 start)
+    if [ -z "$2" ]; then
+        echo "Usage: $0 {all|build|start|stop} {develop|staging|product}"
+        exit 1
+    fi
 	start_fuc $2
 ;;
 
@@ -110,8 +126,12 @@ stop)
 ;;
 
 all)
-	build_fuc
-	start_fuc
+    if [ -z "$2" ]; then
+        echo "Usage: $0 {all|build|start|stop} {develop|staging|product}"
+        exit 1
+    fi
+	build_fuc $2
+	start_fuc $2
 ;;
 
 *)

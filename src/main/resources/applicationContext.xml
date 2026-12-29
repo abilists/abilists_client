@@ -15,7 +15,7 @@
 	<context:property-placeholder 
 		location="classpath:default.properties,file:${user.home}/.abilists/application.properties" local-override="true"/><!-- /home/user/.abilists/application.properties -->
 
-	<bean id="proConfig" class="org.apache.commons.configuration.PropertiesConfiguration" />
+	<bean id="proConfig" class="com.abilists.core.utility.AbilistsPropertiesConfiguration" />
 
 	<!-- Set the base package -->
 	<context:component-scan base-package="com.abilists" />
