@@ -129,6 +129,7 @@ gretty {
 	jacocoEnabled = false
 }
 
+/* Multi-users environment */
 // -Pprofile=develop
 final String DEFAULT_PROFILE = 'local'
 allprojects {

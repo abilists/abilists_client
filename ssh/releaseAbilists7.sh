@@ -14,6 +14,13 @@ M_VERSION="2.0.0.1"
 
 build_fuc () { 
     set -e
+    case "$1" in
+    develop|staging|product) ;;
+    *)
+        echo "Usage: $0 {all|build|start|stop} {develop|staging|product}"
+        exit 1
+    ;;
+    esac
     # Client packages every jar in libs. Remove old copies before the new buildJar files are copied.
     rm -f ~/git/abilists_client/libs/base_bean-*.jar
     rm -f ~/git/abilists_client/libs/base_core-*.jar
@@ -43,22 +50,31 @@ build_fuc () {
 
     printf "Starting abilists_plugins."
     cd ~/git/abilists_plugins
-    gradle -b ./probuild.gradle clean build -x test publishToMavenLocal
-    gradle -b ./probuild.gradle buildJar
+    gradle -b ./build.gradle clean build -x test publishToMavenLocal
+    gradle -b ./build.gradle buildJar
+#    gradle -b ./probuild.gradle clean build -x test publishToMavenLocal
+#    gradle -b ./probuild.gradle buildJar
 
     printf "Starting abilists_apps."
     cd ~/git/abilists_apps
-    gradle -b ./probuild.gradle -Pmversion=${M_VERSION} clean build -x test publishToMavenLocal
+    gradle -b ./probuild.gradle -Pmversion=${M_VERSION} clean build -x test
     gradle -b ./probuild.gradle -Pmversion=${M_VERSION} buildJar
 
-    printf "Starting abilists_client. parameter count : $#, all parameter=$@, option=$1"
+    printf "Starting abilists_client. parameter count : $#, all parameter=$@, option=$1\n"
     cd ~/git/abilists_client
-    gradle clean build -x test
-	gradle -Pprofile=$1 -Pmversion=${M_VERSION} deployWar
-#    gradle -b ./probuild.gradle -Pprofile=$1 -Pmversion=${M_VERSION} deployWar
+    gradle -Pprofile="$1" -Pmversion="${M_VERSION}" clean build -x test
+    gradle -Pprofile="$1" -Pmversion="${M_VERSION}" deployWar
+#    gradle -b ./probuild.gradle -Pprofile="$1" -Pmversion="${M_VERSION}" deployWar
 }
 
 start_fuc () { 
+    case "$1" in
+    develop|staging|product) ;;
+    *)
+        echo "Usage: $0 {all|build|start|stop} {develop|staging|product}"
+        exit 1
+    ;;
+    esac
 	# Check the process count
 	APP_CNT=`/bin/ps -ef | /bin/grep "tomcat" | /bin/grep -v "grep\|init.d" -c`
 	if [ ${APP_CNT} -gt 0 ]; then
@@ -71,7 +87,7 @@ start_fuc () {
 
 	# Build with gradle
 	cd ~/git/abilists_client
-	gradle -Pprofile=$1 deployWar
+	gradle -Pprofile="$1" deployWar
 	echo "Finished the builds."
   
 	if [ -d "${APP_PATH_ROOT}" ]; then
