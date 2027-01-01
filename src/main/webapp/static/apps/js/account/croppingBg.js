@@ -1,206 +1,236 @@
-(function (factory) {
-  if (typeof define === 'function' && define.amd) {
-    // AMD. Register as anonymous module.
-    define(['jquery'], factory);
-  } else if (typeof exports === 'object') {
-    // Node / CommonJS
-    factory(require('jquery'));
-  } else {
-    // Browser globals.
-    factory(jQuery);
-  }
-})(function ($) {
+class CropAvatarBg {
+	constructor(element) {
+	    this.container = typeof element === 'string' ? document.querySelector(element) : element;
+	    if (!this.container) return;
+	
+	    this.avatarView = this.container.querySelector('.avatar-view-bg');
+	    this.avatar = this.avatarView ? this.avatarView.querySelector('img') : null;
+	    this.avatarModal = this.container.querySelector('#avatar-modal-bg');
+	    this.loading = this.container.querySelector('.loading');
+	
+	    if (this.avatarModal) {
+	      this.avatarUpload = this.avatarModal.querySelector('.avatar-upload-bg');
+	      this.avatarSrc = this.avatarModal.querySelector('.avatar-src-bg');
+	      this.avatarData = this.avatarModal.querySelector('.avatar-data-bg');
+	      this.avatarInput = this.avatarModal.querySelector('.avatar-input-bg');
+	      this.avatarSave = this.avatarModal.querySelector('.avatar-save-bg');
+	      this.avatarBtns = this.avatarModal.querySelector('.avatar-btns-bg');
+	      this.avatarWrapper = this.avatarModal.querySelector('.avatar-wrapper-bg');
+	    }
+	
+	    this.support = {
+	      fileList: 'files' in document.createElement('input'),
+	      blobURLs: !!window.URL && typeof URL.createObjectURL === 'function',
+	      formData: !!window.FormData
+	    };
+	
+	    this.cropper = null;
+	    this.active = false;
+	    this.url = null;
+	
+	    this.init();
+	}
 
-// Comment for IE10
-//  'use strict';
+	init() {
+	    this.support.datauri = this.support.fileList && this.support.blobURLs;
+	
+	    console.log("initBg()");
+	
+	    this.initTooltip();
+	    this.initModal();
+	    this.addListener();
+	}
 
-  var console = window.console || { log: function () {} };
+	addListener() {
+	    if (this.avatarView) {
+	      this.avatarView.addEventListener('click', this.click.bind(this));
+	    }
+	    if (this.avatarInput) {
+	      this.avatarInput.addEventListener('change', this.change.bind(this));
+	    }
+	    if (this.avatarBtns) {
+	      this.avatarBtns.addEventListener('click', this.rotate.bind(this));
+	    }
+	}
 
-  function CropAvatarBg($element) {
-    this.$container = $element;
+	initTooltip() {
+	    if (this.avatarView && window.bootstrap && bootstrap.Tooltip) {
+		    this.tooltip = new bootstrap.Tooltip(this.avatarView, {
+		    	placement: 'bottom'
+		    });
+	    }
+	}
 
-    this.$avatarView = this.$container.find('.avatar-view-bg');
-    this.$avatar = this.$avatarView.find('img');
-    this.$avatarModal = this.$container.find('#avatar-modal-bg');
-    this.$loading = this.$container.find('.loading');
+	initModal() {
+	    if (this.avatarModal && window.bootstrap && bootstrap.Modal) {
+	    	this.modal = new bootstrap.Modal(this.avatarModal, {
+	    		show: false
+	    	});
+	    }
+	}
 
-    this.$avatarUpload = this.$avatarModal.find('.avatar-upload-bg');
-    this.$avatarSrc = this.$avatarModal.find('.avatar-src-bg');
-    this.$avatarData = this.$avatarModal.find('.avatar-data-bg');
-    this.$avatarInput = this.$avatarModal.find('.avatar-input-bg');
-    this.$avatarSave = this.$avatarModal.find('.avatar-save-bg');
-    this.$avatarBtns = this.$avatarModal.find('.avatar-btns-bg');
+	click() {
+	    if (this.modal) {
+	    	this.modal.show();
+	    } else if (this.avatarModal) {
+	    	showModal(this.avatarModal);
+	    }
+	}
 
-    this.$avatarWrapper = this.$avatarModal.find('.avatar-wrapper-bg');
+	syncUpload() {
+	    console.log("avatarSaveBg.click()");
+	    if (this.avatarSave) {
+	    	this.avatarSave.click();
+	    }
+	}
 
-    this.init();
-  }
+	change() {
+	    var files;
+	    var file;
+	
+	    if (this.support.datauri) {
+	    	files = this.avatarInput.files;
+	
+	    	if (files && files.length > 0) {
+	    		file = files[0];
 
-  CropAvatarBg.prototype = {
-    constructor: CropAvatarBg,
+		        if (this.isImageFile(file)) {
+		        	if (this.url) {
+		        		URL.revokeObjectURL(this.url);
+		        	}
+		
+		        	this.url = URL.createObjectURL(file);
+		        	this.startCropper();
+		        }
+	    	}
+	    } else {
+	    	file = this.avatarInput.value;
+	
+	    	if (this.isImageFile(file)) {
+	    		this.syncUpload();
+	    	}
+	    }
+	}
 
-    support: {
-      fileList: !!$('<input type="file">').prop('files'),
-      blobURLs: !!window.URL && URL.createObjectURL,
-      formData: !!window.FormData
-    },
+	rotate(e) {
+	    var target = e.target.closest('[data-method]');
+	    if (!target) return;
+	
+	    var method = target.getAttribute('data-method');
+	    var option = target.getAttribute('data-option');
+	
+	    if (this.active && this.cropper && method) {
+	    	this.cropper[method](option);
+	    }
+	}
 
-    init: function () {
-      this.support.datauri = this.support.fileList && this.support.blobURLs;
+	zoom(e) {
+	    if (!this.cropper) return;
+	    if (e.detail.ratio > e.detail.oldRatio) {
+	    	// Zoom in 핸들링
+	    }
+	}
 
-      console.log("initBg()");
+	startCropper() {
+	    var _this = this;
+	
+	    if (this.active && this.cropper) {
+	      this.cropper.replace(this.url);
+	    } else {
+	      this.img = document.createElement('img');
+	      this.img.id = 'profileImgBg';
+	      this.img.src = this.url;
+	
+	      this.avatarWrapper.innerHTML = '';
+	      this.avatarWrapper.appendChild(this.img);
+	
+	      this.cropper = new Cropper(this.img, {
+	        aspectRatio: 2, // 배경용 비율
+	        viewMode: 1,
+	        dragMode: 'move',
+	        autoCropArea: 0.8,
+	        restore: false,
+	        guides: true,
+	        highlight: false,
+	        cropBoxMovable: true,
+	        cropBoxResizable: false,
+	        crop: function (e) {
+	          var detail = e.detail;
+	          var json = JSON.stringify({
+	            x: Math.round(detail.x),
+	            y: Math.round(detail.y),
+	            height: Math.round(detail.height),
+	            width: Math.round(detail.width),
+	            rotate: detail.rotate
+	          });
+	
+	          if (_this.avatarData) {
+	            _this.avatarData.value = json;
+	          }
+	        }
+	      });
+	
+	      this.active = true;
+	    }
+	
+	    var onModalHidden = function () {
+	      _this.stopCropper();
+	      _this.avatarModal.removeEventListener('hidden.bs.modal', onModalHidden);
+	    };
+	
+	    if (this.avatarModal) {
+	      this.avatarModal.addEventListener('hidden.bs.modal', onModalHidden);
+	    }
+	}
 
-      this.initTooltip();
-      this.initModal();
-      this.addListener();
-    },
+	stopCropper() {
+	    if (this.active && this.cropper) {
+	    	this.cropper.destroy();
+	    	if (this.img && this.img.parentNode) {
+	    		this.img.parentNode.removeChild(this.img);
+	    	}
+	    	this.cropper = null;
+	    	this.active = false;
+	    }
+	}
 
-    addListener: function () {
-      this.$avatarView.on('click', $.proxy(this.click, this));
-      this.$avatarInput.on('change', $.proxy(this.change, this));
-      this.$avatarBtns.on('click', $.proxy(this.rotate, this));
-    },
+	cropDone() {
+	    if (this.avatar) {
+	    	this.avatar.src = this.url;
+	    }
+	    this.stopCropper();
+	
+	    if (this.modal) {
+	    	this.modal.hide();
+	    } else if (this.avatarModal) {
+	    	hideModal(this.avatarModal);
+	    }
+	}
 
-    initTooltip: function () {
-      this.$avatarView.tooltip({
-        placement: 'bottom'
-      });
-    },
+	alert(msg) {
+	    var alertHTML = `
+	      <div class="alert alert-danger avatar-alert-bg alert-dismissable">
+	        <button type="button" class="close" data-bs-dismiss="alert">&times;</button>
+	        ${msg}
+	      </div>
+	    `;
+	
+	    if (this.avatarUpload) {
+	      this.avatarUpload.insertAdjacentHTML('afterend', alertHTML);
+	    }
+	}
 
-    initModal: function () {
-      this.$avatarModal.modal({
-        show: false
-      });
-    },
+	isImageFile(file) {
+	    if (typeof file === 'object' && file.type) {
+	    	return /^image\/\w+$/.test(file.type);
+	    } else if (typeof file === 'string') {
+	    	return /\.(jpg|jpeg|png|gif)$/i.test(file);
+	    }
+	    return false;
+	}
+}
 
-    click: function () {
-      this.$avatarModal.modal('show');
-    },
-
-    syncUpload: function () {
-    	console.log("avatarSaveBg.click()");
-        this.$avatarSave.click();
-    },
-
-    change: function () {
-      var files;
-      var file;
-
-      if (this.support.datauri) {
-        files = this.$avatarInput.prop('files');
-
-        if (files.length > 0) {
-          file = files[0];
-
-          if (isImageFile(file)) {
-            if (this.url) {
-              URL.revokeObjectURL(this.url); // Revoke the old one
-            }
-
-            this.url = URL.createObjectURL(file);
-            this.startCropper();
-          }
-        }
-      } else {
-        file = this.$avatarInput.val();
-
-        if (isImageFile(file)) {
-          this.syncUpload();
-        }
-
-      }
-    },
-
-    rotate: function (e) {
-      var data;
-
-      if (this.active) {
-        data = $(e.target).data();
-
-        if (data.method) {
-          this.$img.cropper(data.method, data.option);
-        }
-      }
-    },
-    zoom: function (e) {
-      var data;
-  	  if (e.ratio > e.oldRatio) {
-  		// Prevent zoom in
-  		this.$img.cropper(data.method, data.option);
-  	  } else {
-  		// zoom out
-  		this.$img.cropper(data.method, data.option);
-  	  }
-    },
-    startCropper: function () {
-      var _this = this;
-
-      if (this.active) {
-        this.$img.cropper('replace', this.url);
-      } else {
-
-        this.$img = $('<img id="profileImgBg" src="' + this.url + '">');
-        this.$avatarWrapper.empty().html(this.$img);
-        this.$img.cropper({
-          aspectRatio: 1,
-          crop: function (e) {
-              var json = [
-                    '{"x":' + e.x,
-                    '"y":' + e.y,
-                    '"height":' + e.height,
-                    '"width":' + e.width,
-                    '"rotate":' + e.rotate + '}'
-                  ].join();
-
-              _this.$avatarData.val(json);
-            },
-  	      aspectRatio: 2,
-	      viewMode: 1,
-	      dragMode: 'move',
-	      autoCropArea: 0.8,
-	      restore: false,
-	      guides: true,
-	      highlight: false,
-	      cropBoxMovable: true,
-	      cropBoxResizable: false
-        });
-
-        this.active = true;
-      }
-
-      this.$avatarModal.one('hidden.bs.modal', function () {
-        _this.stopCropper();
-      });
-    },
-
-    stopCropper: function () {
-      if (this.active) {
-        this.$img.cropper('destroy');
-        this.$img.remove();
-        this.active = false;
-      }
-    },
-
-    cropDone: function () {
-      this.$avatar.attr('src', this.url);
-      this.stopCropper();
-      this.$avatarModal.modal('hide');
-    },
-
-    alert: function (msg) {
-      var $alert = [
-            '<div class="alert alert-danger avatar-alert-bg alert-dismissable">',
-              '<button type="button" class="close" data-dismiss="alert">&times;</button>',
-              msg,
-            '</div>'
-          ].join('');
-
-      this.$avatarUpload.after($alert);
-    }
-  };
-
-  $(function () {
-    return new CropAvatarBg($('#crop-avatar-bg'));
-  });
-
+// DOM 로드 완료 후 실행
+document.addEventListener('DOMContentLoaded', function () {
+	new CropAvatarBg('#crop-avatar-bg');
 });

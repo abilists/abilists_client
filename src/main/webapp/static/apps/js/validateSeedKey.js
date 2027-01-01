@@ -26,11 +26,8 @@ function validateConfirmeSeedKey() {
 	}
 
 	if(seedKeyId.value != seedKey2Id.value){
-		// how to convert javascript object to jquery object
-		var $inputs = $(seedKey2Id);
-
-        $inputs.css("border", "1px solid red");
-        $inputs.popover('show');
+		seedKey2Id.style.border = "1px solid red";
+		showPopoverEl(seedKey2Id);
         return false;
 	}
 	return true;

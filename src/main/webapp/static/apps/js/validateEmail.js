@@ -8,9 +8,7 @@ function validateEmail(userEmail) {
 		userEmailId.focus();
 
 		// Call the modal for deleting
-		$(window).ready(function(){
-			$('#shwSignUpId').modal('show')
-		});
+		showModal('shwSignUpId');
 		
         return false;
 	} else {
