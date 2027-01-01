@@ -43,9 +43,7 @@ function confirmData(tableName,rowCnt) {
 	  }
 
 	  // Call the modal
-	  $(window).ready(function(){
-	  	$('#submitFormUserSettings').modal('show')
-	  });
+	  showModal('submitFormUserSettings');
 
 	  // The row count
 	  var cntElements = document.getElementById(rowCnt);
@@ -128,7 +126,7 @@ function validateForm(tableName) {
 	    		inputTag[i].scrollIntoView();
 	    	}
 	    	inputTag[i].style.border = "1px solid red";
-	        isError = false;
+	      isError = false;
 	    } else {
 	    	inputTag[i].style.border = "";
 	    }

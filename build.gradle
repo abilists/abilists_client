@@ -1,9 +1,13 @@
 buildscript {
   repositories {
+    mavenCentral()
+    gradlePluginPortal()
     jcenter()
   }
   dependencies {
     classpath "org.gretty:gretty:3.0.9"
+    // https://github.com/wondrify/asset-pipeline is the last release that runs on JDK 8.
+    classpath "com.bertramlabs.plugins:asset-pipeline-gradle:3.4.7"
   }
 }
 plugins {
@@ -14,6 +18,7 @@ plugins {
 }
 
 apply plugin: "org.gretty"
+apply plugin: "com.bertramlabs.asset-pipeline"
 
 repositories {
     // Use Maven Central for resolving dependencies.
@@ -129,6 +134,39 @@ gretty {
 	jacocoEnabled = false
 }
 
+// Compiles application *.js and *.css into build/assets with a content fingerprint.
+// Library files under apps/lib/ are not compiled. Images, fonts, and JSON stay unhashed.
+assets {
+	minifyJs = true
+	minifyCss = true
+	minifyOptions = [
+		languageMode: 'ECMASCRIPT_2020',
+		targetLanguage: 'ECMASCRIPT_2020',
+		optimizationLevel: 'SIMPLE',
+		excludes: [
+			'**/*.min.js',
+			'**/*.min.css',
+			'**/*.esm.js',
+			'**/*.es.js',
+			'apps/js/account/cropperJs.js'
+		]
+	]
+	enableSourceMaps = false
+	enableDigests = true
+	skipNonDigests = true
+	enableGzip = false
+	maxThreads = 2
+	// Exclude everything by default, then include only application *.js and *.css.
+	excludes = ['*', '**/*']
+	includes = [
+		'apps/js/*.js',
+		'apps/js/**/*.js',
+		'apps/css/*.css',
+		'apps/css/**/*.css'
+	]
+	from 'src/main/webapp/static'
+}
+
 /* Multi-users environment */
 // -Pprofile=develop
 final String DEFAULT_PROFILE = 'local'
@@ -148,9 +186,69 @@ allprojects {
     }
 }
 
+// 1. assetCompile writes fingerprinted application *.js and *.css to build/assets.
+// 2. copyUncompiledAssets adds unhashed library, image, font, and error files to the same folder.
+// 3. war packages those files as /static so local apps and ROOT.war keep the same public path.
+tasks.named('assetCompile').configure {
+	doFirst {
+		delete layout.buildDirectory.dir('assets')
+	}
+	doLast {
+		fileTree(layout.buildDirectory.dir('assets')).matching {
+			include '**/*.js'
+			include '**/*.css'
+		}.each { compiledFile ->
+			def lines = compiledFile.readLines('UTF-8').findAll { line ->
+				def trimmedLine = line.trim().toLowerCase()
+				return !(trimmedLine.startsWith('<script') || trimmedLine == '</script>')
+			}.collect { line ->
+				return line.replaceFirst(/^var process\s*=\s*process\s*\|\|\s*\{env:\s*\{NODE_ENV:\s*"[^"]+"\}\};?/, '')
+			}
+			compiledFile.setText(lines.join('\n') + '\n', 'UTF-8')
+		}
+	}
+}
+
+task copyUncompiledAssets(type: Copy) {
+	dependsOn tasks.named('assetCompile')
+	from('src/main/webapp/static') {
+		exclude 'apps/js/**/*.js'
+		exclude 'apps/css/**/*.css'
+	}
+	into layout.buildDirectory.dir('assets')
+	duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.INCLUDE
+	doLast {
+		fileTree(layout.buildDirectory.dir('assets')).matching {
+			include '**/*.js'
+			include '**/*.css'
+		}.each { compiledFile ->
+			def text = compiledFile.getText('UTF-8').replace('\r\n', '\n').replace('\r', '\n')
+			compiledFile.setText(text, 'UTF-8')
+		}
+	}
+}
+
 // Release for your local
+def webAppStaticPath = file('src/main/webapp/static').toPath()
 war {
+	dependsOn copyUncompiledAssets
 	war.archiveName "ROOT.war"
+	includeEmptyDirs = false
+	from("${buildDir}/assets") {
+		exclude 'manifest.properties'
+		exclude '**/*.gz'
+		into 'static'
+	}
+	eachFile { details ->
+		if (details.file.toPath().startsWith(webAppStaticPath)) {
+			details.exclude()
+		} else if (details.path.startsWith('assets/')) {
+			details.exclude()
+		}
+	}
+	from("${buildDir}/assets/manifest.properties") {
+		into 'WEB-INF/classes/assets'
+	}
 }
 
 task deployWar {

@@ -2,9 +2,8 @@
 <#import "/spring.ftl" as spring/>
 <@layout.myLayout>
 
-<link rel="stylesheet" href="${configBean.contextPath?if_exists}/static/apps/css/home/home.css?2017102207">
-<link rel="stylesheet" href="${configBean.contextPath?if_exists}/static/apps/css/home/social.css?20170827">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+<link rel="stylesheet" href="${configBean.contextPath?if_exists}${staticAsset('/static/apps/css/home/home.css')}">
+<link rel="stylesheet" href="${configBean.contextPath?if_exists}${staticAsset('/static/apps/css/home/social.css')}">
 
 <style>
 
@@ -95,7 +94,7 @@ img.border-line {
 
 	<!-- Placed at the end of the document so the pages load faster -->
     <script src="${configBean.contextPath?if_exists}/static/apps/lib/bootstrap-5.3.8/js/bootstrap.bundle.min.js"></script>
-    <script src="${configBean.contextPath?if_exists}/static/apps/js/abilistsDom.js?20261229b"></script>
+    <script src="${configBean.contextPath?if_exists}${staticAsset('/static/apps/js/abilistsDom.js')}"></script>
 
 <script type="text/javascript">
 

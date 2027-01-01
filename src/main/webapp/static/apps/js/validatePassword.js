@@ -4,11 +4,13 @@ function validateConfirmePassword() {
 	var passwordId = document.getElementById("passwordId");
 	var password2Id = document.getElementById("password2Id");
 
-	if(isEmpty(currentPwdId.value)){
-		currentPwdId.style.border = "1px solid red";
-        return false;
-	} else {
-		currentPwdId.style.border = "";
+	if(currentPwdId){
+		if(isEmpty(currentPwdId.value)){
+			currentPwdId.style.border = "1px solid red";
+	        return false;
+		} else {
+			currentPwdId.style.border = "";
+		}
 	}
 
 	if(isEmpty(passwordId.value)){
@@ -26,11 +28,8 @@ function validateConfirmePassword() {
 	}
 
 	if(passwordId.value != password2Id.value){
-		// how to convert javascript object to jquery object
-		var $inputs = $(password2Id);
-
-        $inputs.css("border", "1px solid red");
-        $inputs.popover('show');
+		password2Id.style.border = "1px solid red";
+		showPopoverEl(password2Id);
         return false;
 	}
 	return true;

@@ -1,3 +1,11 @@
+/**
+ * This javascript is in common methods. 
+ * 
+ * @param self
+ * @param contentsId
+ * @returns
+ */
+
 
 /* Show more contents */
 function showMore(self, contentsId) {
@@ -26,7 +34,7 @@ function isImageFile(file) {
     if (file.type) {
         return /^image\/\w+$/.test(file.type);
       } else {
-        return /\.(jpg|jpeg|png|gif)$/.test(file);
+        return /\.(jpg|jpeg|png|gif|JPG|JPEG|PNG|GIF)$/.test(file);
     }
 }
 
@@ -207,11 +215,10 @@ function exceptionKey(e) {
 
 /* release popover */
 function releasPopover(event) {
-	$jevent = $(event);
-	$jevent.popover('destroy');
+	destroyPopoverEl(event);
 }
 
-/* Ajax with jquery
+/* Ajax with XMLHttpRequest
  * 
  * How to use
  *  
@@ -225,38 +232,39 @@ function releasPopover(event) {
  */
 function requestbyAjax(curl, cdata) {
 	var result;
-    $.ajax({
-        type: 'POST',
-        url: curl,
-        contentType: "application/json",
-        dataType: "json",
-        data: cdata,
-        cache: false,
-        async: false,
-        beforeSend: function(xhr, settings) {
-        	xhr.setRequestHeader("Accept", "application/json");
-        	xhr.setRequestHeader("Cache-Control","no-cache, must-revalidate");
-        	xhr.setRequestHeader("Pragma","no-cache");
-        },
-        success: function(data, textStatus, request) {
-        	// Set data to out side.
-        	result = data;
-        },
-        complete: function(xhr, textStatus) {
-        	console.log("complete");
-        },
-        error: function(xhr, status) {
-        	console.log("error >> " + xhr.responseText);
-        	// alert(xhr.responseText);
-            var contentType = xhr.getResponseHeader("Content-Type");
-            if (xhr.status === 200 && contentType.toLowerCase().indexOf("text/html") >= 0) {
-                // Login has expired - reload our current page
-                window.location.reload();
-            }
-        }
-    });
-
-    return result;
+	var xhr = new XMLHttpRequest();
+	xhr.open('POST', curl, false);
+	xhr.setRequestHeader('Content-Type', 'application/json');
+	xhr.setRequestHeader('Accept', 'application/json');
+	xhr.setRequestHeader('Cache-Control', 'no-cache, must-revalidate');
+	xhr.setRequestHeader('Pragma', 'no-cache');
+	try {
+		xhr.send(cdata);
+		if (xhr.status === 200 || xhr.status === 201) {
+			var contentType = xhr.getResponseHeader('Content-Type') || '';
+			if (contentType.toLowerCase().indexOf('text/html') >= 0) {
+				window.location.reload();
+				return result;
+			}
+			if (xhr.responseText) {
+				result = JSON.parse(xhr.responseText);
+			}
+		} else {
+			console.log("error >> " + xhr.responseText);
+			var errorType = xhr.getResponseHeader('Content-Type');
+			if (xhr.status === 200 && errorType && errorType.toLowerCase().indexOf('text/html') >= 0) {
+				window.location.reload();
+			}
+		}
+	} catch (e) {
+		console.log("abilists.js::requestbyAjax::Exp=" + e);
+		var catchType = xhr.getResponseHeader('Content-Type');
+		if (xhr.status === 200 && catchType && catchType.toLowerCase().indexOf('text/html') >= 0) {
+			window.location.reload();
+		}
+	}
+	console.log("Be completed by the requestbyAjax method");
+	return result;
 }
 
 /*
@@ -276,14 +284,12 @@ function validateField(inputTag, isZero) {
 	    var x = inputTag[i].value;
 	    if (x==null || x=="") {
 	    	if(isError) {
-	    		console.log("tag name in errors. name=" + inputTag[i].name);
+	    		console.log("validateField::tag name in errors. name[" + i + "]=" +  + inputTag[i].name);
 	    		inputTag[i].focus();
 	    		inputTag[i].scrollIntoView();
 	    	}
 	    	inputTag[i].style.border = "1px solid red";
-	    	// inputTag[i].style.cssText = 'border:1px solid red !important';
-
-	        isError = false;
+	      isError = false;
 	    } else {
 	    	inputTag[i].style.border = "";
 	    }
@@ -312,7 +318,7 @@ function validateTag(inputTag, isZero) {
 
     if (x==null || x=="") {
     	if(isError) {
-    		console.log("tag name in errors. name=" + inputTag[0].name);
+    		console.log("validateTag::tag name in errors. name=" + inputTag[0].name);
     		inputTag[0].focus();
     		inputTag[0].scrollIntoView();
     	}
@@ -323,11 +329,11 @@ function validateTag(inputTag, isZero) {
     }
 
     if (isZero && x=="0") {
-		console.log("0 is error. name=" + inputTag[0].name);
-		inputTag[0].focus();
-		inputTag[0].scrollIntoView();
-		inputTag[0].style.border = "1px solid red";
-		isError = false;
+			console.log("0 is error. name=" + inputTag[0].name);
+			inputTag[0].focus();
+			inputTag[0].scrollIntoView();
+			inputTag[0].style.border = "1px solid red";
+			isError = false;
     }
 
     return isError;
@@ -507,13 +513,11 @@ function clearStyle(nameId, tag) {
 
 /* Tool tip functions */
 function showPopover(local, tagName) {
-	$jlocal = $(local);
-	$jlocal.popover('show');
+	showPopoverEl(local);
 }
 
 function destroyPopover(event) {
-	$jevent = $(event);
-	$jevent.popover('destroy');
+	destroyPopoverEl(event);
 }
 
 /* Set Cookie */

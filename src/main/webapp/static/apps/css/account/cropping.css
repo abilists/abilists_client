@@ -74,8 +74,19 @@
   // margin-bottom: 15px;
 }
 
+.avatar-btns > .col-md-12 {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
 .avatar-btns .btn-group {
   margin-right: 5px;
+}
+
+.avatar-btns .btn-block {
+  display: inline-block;
+  width: auto;
 }
 
 .loading {

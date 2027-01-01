@@ -1,206 +1,223 @@
-(function (factory) {
-  if (typeof define === 'function' && define.amd) {
-    // AMD. Register as anonymous module.
-    define(['jquery'], factory);
-  } else if (typeof exports === 'object') {
-    // Node / CommonJS
-    factory(require('jquery'));
-  } else {
-    // Browser globals.
-    factory(jQuery);
-  }
-})(function ($) {
+class CropAvatarPlugin {
+	constructor(element) {
+		this.container = typeof element === 'string' ? document.querySelector(element) : element;
+		if (!this.container) return;
 
-// Comment for IE10
-//  'use strict';
+		this.avatarView = this.container.querySelector('.avatar-view-plugin');
+		this.avatar = this.avatarView ? this.avatarView.querySelector('img') : null;
+		this.avatarModal = this.container.querySelector('#avatar-modal-plugin');
+		this.loading = this.container.querySelector('.loading');
 
-  var console = window.console || { log: function () {} };
+		if (this.avatarModal) {
+			this.avatarUpload = this.avatarModal.querySelector('.avatar-upload-plugin');
+			this.avatarSrc = this.avatarModal.querySelector('.avatar-src-plugin');
+			this.avatarData = this.avatarModal.querySelector('.avatar-data-plugin');
+			this.avatarInput = this.avatarModal.querySelector('.avatar-input-plugin');
+			this.avatarSave = this.avatarModal.querySelector('.avatar-save-plugin');
+			this.avatarBtns = this.avatarModal.querySelector('.avatar-btns-plugin');
+			this.avatarWrapper = this.avatarModal.querySelector('.avatar-wrapper-plugin');
+		}
 
-  function CropAvatarPlugin($element) {
-    this.$container = $element;
+		this.support = {
+			fileList: 'files' in document.createElement('input'),
+			blobURLs: !!window.URL && typeof URL.createObjectURL === 'function',
+			formData: !!window.FormData
+		};
 
-    this.$avatarView = this.$container.find('.avatar-view-plugin');
-    this.$avatar = this.$avatarView.find('img');
-    this.$avatarModal = this.$container.find('#avatar-modal-plugin');
-    this.$loading = this.$container.find('.loading');
+		this.cropper = null;
+		this.active = false;
+		this.url = null;
 
-    this.$avatarUpload = this.$avatarModal.find('.avatar-upload-plugin');
-    this.$avatarSrc = this.$avatarModal.find('.avatar-src-plugin');
-    this.$avatarData = this.$avatarModal.find('.avatar-data-plugin');
-    this.$avatarInput = this.$avatarModal.find('.avatar-input-plugin');
-    this.$avatarSave = this.$avatarModal.find('.avatar-save-plugin');
-    this.$avatarBtns = this.$avatarModal.find('.avatar-btns-plugin');
+		this.init();
+	}
 
-    this.$avatarWrapper = this.$avatarModal.find('.avatar-wrapper-plugin');
+	init() {
+		this.support.datauri = this.support.fileList && this.support.blobURLs;
+		console.log("initPlugin()");
+		this.initTooltip();
+		this.initModal();
+		this.addListener();
+	}
 
-    this.init();
-  }
+	addListener() {
+		if (this.avatarView) {
+			this.avatarView.addEventListener('click', this.click.bind(this));
+		}
+		if (this.avatarInput) {
+			this.avatarInput.addEventListener('change', this.change.bind(this));
+		}
+		if (this.avatarBtns) {
+			this.avatarBtns.addEventListener('click', this.rotate.bind(this));
+		}
+	}
 
-  CropAvatarPlugin.prototype = {
-    constructor: CropAvatarPlugin,
+	initTooltip() {
+		if (this.avatarView && window.bootstrap && bootstrap.Tooltip) {
+			this.tooltip = new bootstrap.Tooltip(this.avatarView, {
+				placement: 'bottom'
+			});
+		}
+	}
 
-    support: {
-      fileList: !!$('<input type="file">').prop('files'),
-      blobURLs: !!window.URL && URL.createObjectURL,
-      formData: !!window.FormData
-    },
+	initModal() {
+		if (this.avatarModal && window.bootstrap && bootstrap.Modal) {
+			this.modal = new bootstrap.Modal(this.avatarModal, {
+				show: false
+			});
+		}
+	}
 
-    init: function () {
-      this.support.datauri = this.support.fileList && this.support.blobURLs;
+	click() {
+		if (this.modal) {
+			this.modal.show();
+		} else if (this.avatarModal) {
+			showModal(this.avatarModal);
+		}
+	}
 
-      console.log("initPlugin()");
+	syncUpload() {
+		console.log("avatarSavePlugin.click()");
+		if (this.avatarSave) {
+			this.avatarSave.click();
+		}
+	}
 
-      this.initTooltip();
-      this.initModal();
-      this.addListener();
-    },
+	change() {
+		var files;
+		var file;
 
-    addListener: function () {
-      this.$avatarView.on('click', $.proxy(this.click, this));
-      this.$avatarInput.on('change', $.proxy(this.change, this));
-      this.$avatarBtns.on('click', $.proxy(this.rotate, this));
-    },
+		if (this.support.datauri) {
+			files = this.avatarInput.files;
 
-    initTooltip: function () {
-      this.$avatarView.tooltip({
-        placement: 'bottom'
-      });
-    },
+			if (files && files.length > 0) {
+				file = files[0];
 
-    initModal: function () {
-      this.$avatarModal.modal({
-        show: false
-      });
-    },
+				if (this.isImageFile(file)) {
+					if (this.url) {
+						URL.revokeObjectURL(this.url);
+					}
 
-    click: function () {
-      this.$avatarModal.modal('show');
-    },
+					this.url = URL.createObjectURL(file);
+					this.startCropper();
+				}
+			}
+		} else {
+			file = this.avatarInput.value;
 
-    syncUpload: function () {
-    	console.log("avatarSavePlugin.click()");
-        this.$avatarSave.click();
-    },
+			if (this.isImageFile(file)) {
+				this.syncUpload();
+			}
+		}
+	}
 
-    change: function () {
-      var files;
-      var file;
+	rotate(e) {
+		var target = e.target.closest('[data-method]');
+		if (!target) return;
 
-      if (this.support.datauri) {
-        files = this.$avatarInput.prop('files');
+		var method = target.getAttribute('data-method');
+		var option = target.getAttribute('data-option');
 
-        if (files.length > 0) {
-          file = files[0];
+		if (this.active && this.cropper && method) {
+			this.cropper[method](option);
+		}
+	}
 
-          if (isImageFile(file)) {
-            if (this.url) {
-              URL.revokeObjectURL(this.url); // Revoke the old one
-            }
+	startCropper() {
+		var _this = this;
 
-            this.url = URL.createObjectURL(file);
-            this.startCropper();
-          }
-        }
-      } else {
-        file = this.$avatarInput.val();
+		if (this.active && this.cropper) {
+			this.cropper.replace(this.url);
+		} else {
+			this.img = document.createElement('img');
+			this.img.id = 'profileImgPlugin';
+			this.img.src = this.url;
 
-        if (isImageFile(file)) {
-          this.syncUpload();
-        }
+			this.avatarWrapper.innerHTML = '';
+			this.avatarWrapper.appendChild(this.img);
 
-      }
-    },
+			this.cropper = new Cropper(this.img, {
+				aspectRatio: 1,
+				viewMode: 1,
+				dragMode: 'move',
+				autoCropArea: 0.8,
+				restore: false,
+				guides: true,
+				highlight: false,
+				cropBoxMovable: true,
+				cropBoxResizable: false,
+				crop: function (e) {
+					var detail = e.detail;
+					var json = JSON.stringify({
+						x: Math.round(detail.x),
+						y: Math.round(detail.y),
+						height: Math.round(detail.height),
+						width: Math.round(detail.width),
+						rotate: detail.rotate
+					});
 
-    rotate: function (e) {
-      var data;
+					if (_this.avatarData) {
+						_this.avatarData.value = json;
+					}
+				}
+			});
 
-      if (this.active) {
-        data = $(e.target).data();
+			this.active = true;
+		}
 
-        if (data.method) {
-          this.$img.cropper(data.method, data.option);
-        }
-      }
-    },
-    zoom: function (e) {
-      var data;
-  	  if (e.ratio > e.oldRatio) {
-  		// Prevent zoom in
-  		this.$img.cropper(data.method, data.option);
-  	  } else {
-  		// zoom out
-  		this.$img.cropper(data.method, data.option);
-  	  }
-    },
-    startCropper: function () {
-      var _this = this;
+		var onModalHidden = function () {
+			_this.stopCropper();
+			_this.avatarModal.removeEventListener('hidden.bs.modal', onModalHidden);
+		};
 
-      if (this.active) {
-        this.$img.cropper('replace', this.url);
-      } else {
+		if (this.avatarModal) {
+			this.avatarModal.addEventListener('hidden.bs.modal', onModalHidden);
+		}
+	}
 
-        this.$img = $('<img id="profileImgPlugin" src="' + this.url + '">');
-        this.$avatarWrapper.empty().html(this.$img);
-        this.$img.cropper({
-          aspectRatio: 1,
-          crop: function (e) {
-              var json = [
-                    '{"x":' + e.x,
-                    '"y":' + e.y,
-                    '"height":' + e.height,
-                    '"width":' + e.width,
-                    '"rotate":' + e.rotate + '}'
-                  ].join();
+	stopCropper() {
+		if (this.active && this.cropper) {
+			this.cropper.destroy();
+			if (this.img && this.img.parentNode) {
+				this.img.parentNode.removeChild(this.img);
+			}
+			this.cropper = null;
+			this.active = false;
+		}
+	}
 
-              _this.$avatarData.val(json);
-            },
-  	      aspectRatio: 1,
-	      viewMode: 1,
-	      dragMode: 'move',
-	      autoCropArea: 0.8,
-	      restore: false,
-	      guides: true,
-	      highlight: false,
-	      cropBoxMovable: true,
-	      cropBoxResizable: false
-        });
+	cropDone() {
+		if (this.avatar) {
+			this.avatar.src = this.url;
+		}
+		this.stopCropper();
 
-        this.active = true;
-      }
+		if (this.modal) {
+			this.modal.hide();
+		} else if (this.avatarModal) {
+			hideModal(this.avatarModal);
+		}
+	}
 
-      this.$avatarModal.one('hidden.bs.modal', function () {
-        _this.stopCropper();
-      });
-    },
+	alert(msg) {
+		var alertHTML = '<div class="alert alert-danger avatar-alert-plugin alert-dismissable">' +
+			'<button type="button" class="close" data-bs-dismiss="alert">&times;</button>' +
+			msg +
+			'</div>';
 
-    stopCropper: function () {
-      if (this.active) {
-        this.$img.cropper('destroy');
-        this.$img.remove();
-        this.active = false;
-      }
-    },
+		if (this.avatarUpload) {
+			this.avatarUpload.insertAdjacentHTML('afterend', alertHTML);
+		}
+	}
 
-    cropDone: function () {
-      this.$avatar.attr('src', this.url);
-      this.stopCropper();
-      this.$avatarModal.modal('hide');
-    },
+	isImageFile(file) {
+		if (file.type) {
+			return /^image\/\w+$/.test(file.type);
+		} else {
+			return /\.(jpg|jpeg|png|gif|JPG|JPEG|PNG|GIF)$/.test(file);
+		}
+	}
+}
 
-    alert: function (msg) {
-      var $alert = [
-            '<div class="alert alert-danger avatar-alert-plugin alert-dismissable">',
-              '<button type="button" class="close" data-dismiss="alert">&times;</button>',
-              msg,
-            '</div>'
-          ].join('');
-
-      this.$avatarUpload.after($alert);
-    }
-  };
-
-  $(function () {
-    return new CropAvatarPlugin($('#crop-avatar-plugin'));
-  });
-
+document.addEventListener('DOMContentLoaded', function () {
+	new CropAvatarPlugin('#crop-avatar-plugin');
 });

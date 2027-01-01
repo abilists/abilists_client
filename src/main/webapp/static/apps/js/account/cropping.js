@@ -1,206 +1,239 @@
-(function (factory) {
-  if (typeof define === 'function' && define.amd) {
-    // AMD. Register as anonymous module.
-    define(['jquery'], factory);
-  } else if (typeof exports === 'object') {
-    // Node / CommonJS
-    factory(require('jquery'));
-  } else {
-    // Browser globals.
-    factory(jQuery);
-  }
-})(function ($) {
+class CropAvatar {
+	constructor(element) {
+		this.container = typeof element === 'string' ? document.querySelector(element) : element;
+		if (!this.container) return;
+		
+		this.avatarView = this.container.querySelector('.avatar-view');
+		this.avatar = this.avatarView ? this.avatarView.querySelector('img') : null;
+		this.avatarModal = this.container.querySelector('#avatar-modal');
+		this.loading = this.container.querySelector('.loading');
+		
+		if (this.avatarModal) {
+			this.avatarUpload = this.avatarModal.querySelector('.avatar-upload');
+			this.avatarSrc = this.avatarModal.querySelector('.avatar-src');
+			this.avatarData = this.avatarModal.querySelector('.avatar-data');
+			this.avatarInput = this.avatarModal.querySelector('.avatar-input');
+			this.avatarSave = this.avatarModal.querySelector('.avatar-save');
+			this.avatarBtns = this.avatarModal.querySelector('.avatar-btns');
+			this.avatarWrapper = this.avatarModal.querySelector('.avatar-wrapper');
+		}
+		
+		this.support = {
+			fileList: 'files' in document.createElement('input'),
+			blobURLs: !!window.URL && typeof URL.createObjectURL === 'function',
+			formData: !!window.FormData
+		};
+		
+		this.cropper = null;
+		this.active = false;
+		this.url = null;
+		
+		this.init();
+	}
+	
+	init() {
+		this.support.datauri = this.support.fileList && this.support.blobURLs;
+		
+		console.log("init()");
+		
+		this.initTooltip();
+		this.initModal();
+		this.addListener();
+	}
+	
+	addListener() {
+		if (this.avatarView) {
+			this.avatarView.addEventListener('click', this.click.bind(this));
+		}
+		if (this.avatarInput) {
+			this.avatarInput.addEventListener('change', this.change.bind(this));
+		}
+		if (this.avatarBtns) {
+			this.avatarBtns.addEventListener('click', this.rotate.bind(this));
+		}
+	}
+	
+	initTooltip() {
+		// Bootstrap 5 Native Tooltip
+		if (this.avatarView && window.bootstrap && bootstrap.Tooltip) {
+			this.tooltip = new bootstrap.Tooltip(this.avatarView, {
+			placement: 'bottom'
+			});
+		}
+	}
+	
+	initModal() {
+		// Bootstrap 5 Native Modal
+		if (this.avatarModal && window.bootstrap && bootstrap.Modal) {
+			this.modal = new bootstrap.Modal(this.avatarModal, {
+			show: false
+			});
+		}
+	}
+	
+	click() {
+		if (this.modal) {
+			this.modal.show();
+		} else if (this.avatarModal) {
+			showModal(this.avatarModal);
+		}
+	}
+	
+	syncUpload() {
+		console.log("avatarSave.click()");
+		if (this.avatarSave) {
+			this.avatarSave.click();
+		}
+	}
+	
+	change() {
+		var files;
+		var file;
+		
+		if (this.support.datauri) {
+			files = this.avatarInput.files;
+		
+			if (files && files.length > 0) {
+			file = files[0];
+		
+			if (this.isImageFile(file)) {
+				if (this.url) {
+				URL.revokeObjectURL(this.url); // 이전 URL 해제
+				}
+		
+				this.url = URL.createObjectURL(file);
+				this.startCropper();
+			}
+			}
+		} else {
+			file = this.avatarInput.value;
+		
+			if (this.isImageFile(file)) {
+			this.syncUpload();
+			}
+		}
+	}
+	
+	rotate(e) {
+		var target = e.target.closest('[data-method]');
+		if (!target) return;
+		
+		var method = target.getAttribute('data-method');
+		var option = target.getAttribute('data-option');
+		
+		if (this.active && this.cropper && method) {
+			this.cropper[method](option);
+		}
+	}
+	
+	zoom(e) {
+		if (!this.cropper) return;
+		if (e.detail.ratio > e.detail.oldRatio) {
+			// Prevent zoom in 또는 zoom out 로직
+		}
+	}
+	
+	startCropper() {
+		var _this = this;
+		
+		if (this.active && this.cropper) {
+			this.cropper.replace(this.url);
+		} else {
+			// 바닐라 요소 생성
+			this.img = document.createElement('img');
+			this.img.id = 'profileImg';
+			this.img.src = this.url;
+		
+			// 비우고 새 img 삽입
+			this.avatarWrapper.innerHTML = '';
+			this.avatarWrapper.appendChild(this.img);
+		
+			// Vanilla CropperJS 인스턴스 생성
+			this.cropper = new Cropper(this.img, {
+			aspectRatio: 1,
+			viewMode: 1,
+			dragMode: 'move',
+			autoCropArea: 0.8,
+			restore: false,
+			guides: true,
+			highlight: false,
+			cropBoxMovable: true,
+			cropBoxResizable: false,
+			crop: function (e) {
+				var detail = e.detail;
+				var json = JSON.stringify({
+				x: Math.round(detail.x),
+				y: Math.round(detail.y),
+				height: Math.round(detail.height),
+				width: Math.round(detail.width),
+				rotate: detail.rotate
+				});
+		
+				if (_this.avatarData) {
+				_this.avatarData.value = json;
+				}
+			}
+			});
+		
+			this.active = true;
+		}
+		
+		// 모달 닫힐 때 이벤트 1회 감지
+		var onModalHidden = function () {
+			_this.stopCropper();
+			_this.avatarModal.removeEventListener('hidden.bs.modal', onModalHidden);
+		};
+		
+		this.avatarModal.addEventListener('hidden.bs.modal', onModalHidden);
+	}
+	
+	stopCropper() {
+		if (this.active && this.cropper) {
+			this.cropper.destroy();
+			if (this.img && this.img.parentNode) {
+			this.img.parentNode.removeChild(this.img);
+			}
+			this.cropper = null;
+			this.active = false;
+		}
+	}
+	
+	cropDone() {
+		if (this.avatar) {
+			this.avatar.src = this.url;
+		}
+		this.stopCropper();
+		
+		if (this.modal) {
+			this.modal.hide();
+		} else if (this.avatarModal) {
+			hideModal(this.avatarModal);
+		}
+	}
+	
+	alert(msg) {
+	var alertHTML = `
+		<div class="alert alert-danger avatar-alert alert-dismissable">
+		<button type="button" class="close" data-bs-dismiss="alert">&times;</button>
+		${msg}
+		</div>
+	`;
 
-// Comment for IE10
-//  'use strict';
+	if (this.avatarUpload) {
+		this.avatarUpload.insertAdjacentHTML('afterend', alertHTML);
+		}
+	}
+	
+	isImageFile(file) {
+		if (file.type) {
+			return /^image\/\w+$/.test(file.type);
+		} else {
+			return /\.(jpg|jpeg|png|gif)$/i.test(file);
+		}
+	}
+}
 
-  var console = window.console || { log: function () {} };
-
-  function CropAvatar($element) {
-    this.$container = $element;
-
-    this.$avatarView = this.$container.find('.avatar-view');
-    this.$avatar = this.$avatarView.find('img');
-    this.$avatarModal = this.$container.find('#avatar-modal');
-    this.$loading = this.$container.find('.loading');
-
-    this.$avatarUpload = this.$avatarModal.find('.avatar-upload');
-    this.$avatarSrc = this.$avatarModal.find('.avatar-src');
-    this.$avatarData = this.$avatarModal.find('.avatar-data');
-    this.$avatarInput = this.$avatarModal.find('.avatar-input');
-    this.$avatarSave = this.$avatarModal.find('.avatar-save');
-    this.$avatarBtns = this.$avatarModal.find('.avatar-btns');
-
-    this.$avatarWrapper = this.$avatarModal.find('.avatar-wrapper');
-
-    this.init();
-  }
-
-  CropAvatar.prototype = {
-    constructor: CropAvatar,
-
-    support: {
-      fileList: !!$('<input type="file">').prop('files'),
-      blobURLs: !!window.URL && URL.createObjectURL,
-      formData: !!window.FormData
-    },
-
-    init: function () {
-      this.support.datauri = this.support.fileList && this.support.blobURLs;
-
-      console.log("init()");
-
-      this.initTooltip();
-      this.initModal();
-      this.addListener();
-    },
-
-    addListener: function () {
-      this.$avatarView.on('click', $.proxy(this.click, this));
-      this.$avatarInput.on('change', $.proxy(this.change, this));
-      this.$avatarBtns.on('click', $.proxy(this.rotate, this));
-    },
-
-    initTooltip: function () {
-      this.$avatarView.tooltip({
-        placement: 'bottom'
-      });
-    },
-
-    initModal: function () {
-      this.$avatarModal.modal({
-        show: false
-      });
-    },
-
-    click: function () {
-      this.$avatarModal.modal('show');
-    },
-
-    syncUpload: function () {
-    	console.log("avatarSave.click()");
-        this.$avatarSave.click();
-    },
-
-    change: function () {
-      var files;
-      var file;
-
-      if (this.support.datauri) {
-        files = this.$avatarInput.prop('files');
-
-        if (files.length > 0) {
-          file = files[0];
-
-          if (isImageFile(file)) {
-            if (this.url) {
-              URL.revokeObjectURL(this.url); // Revoke the old one
-            }
-
-            this.url = URL.createObjectURL(file);
-            this.startCropper();
-          }
-        }
-      } else {
-        file = this.$avatarInput.val();
-
-        if (isImageFile(file)) {
-          this.syncUpload();
-        }
-
-      }
-    },
-
-    rotate: function (e) {
-      var data;
-
-      if (this.active) {
-        data = $(e.target).data();
-
-        if (data.method) {
-          this.$img.cropper(data.method, data.option);
-        }
-      }
-    },
-    zoom: function (e) {
-      var data;
-  	  if (e.ratio > e.oldRatio) {
-  		// Prevent zoom in
-  		this.$img.cropper(data.method, data.option);
-  	  } else {
-  		// zoom out
-  		this.$img.cropper(data.method, data.option);
-  	  }
-    },
-    startCropper: function () {
-      var _this = this;
-
-      if (this.active) {
-        this.$img.cropper('replace', this.url);
-      } else {
-
-        this.$img = $('<img id="profileImg" src="' + this.url + '">');
-        this.$avatarWrapper.empty().html(this.$img);
-        this.$img.cropper({
-          aspectRatio: 1,
-          crop: function (e) {
-              var json = [
-                    '{"x":' + e.x,
-                    '"y":' + e.y,
-                    '"height":' + e.height,
-                    '"width":' + e.width,
-                    '"rotate":' + e.rotate + '}'
-                  ].join();
-
-              _this.$avatarData.val(json);
-            },
-  	      aspectRatio: 1,
-	      viewMode: 1,
-	      dragMode: 'move',
-	      autoCropArea: 0.8,
-	      restore: false,
-	      guides: true,
-	      highlight: false,
-	      cropBoxMovable: true,
-	      cropBoxResizable: false
-        });
-
-        this.active = true;
-      }
-
-      this.$avatarModal.one('hidden.bs.modal', function () {
-        _this.stopCropper();
-      });
-    },
-
-    stopCropper: function () {
-      if (this.active) {
-        this.$img.cropper('destroy');
-        this.$img.remove();
-        this.active = false;
-      }
-    },
-
-    cropDone: function () {
-      this.$avatar.attr('src', this.url);
-      this.stopCropper();
-      this.$avatarModal.modal('hide');
-    },
-
-    alert: function (msg) {
-      var $alert = [
-            '<div class="alert alert-danger avatar-alert alert-dismissable">',
-              '<button type="button" class="close" data-dismiss="alert">&times;</button>',
-              msg,
-            '</div>'
-          ].join('');
-
-      this.$avatarUpload.after($alert);
-    }
-  };
-
-  $(function () {
-    return new CropAvatar($('#crop-avatar'));
-  });
-
+// DOM Load 시 실행
+document.addEventListener('DOMContentLoaded', function () {
+	new CropAvatar('#crop-avatar');
 });
