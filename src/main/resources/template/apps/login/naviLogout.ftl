@@ -1,0 +1,1 @@
+		<li <#if model??><#if model.navi??><#if model.navi == "login">class="active"</#if></#if></#if>><a href="${configBean.contextPath?if_exists}/login/"><span class="glyphicon glyphicon-log-in" ></span> <@spring.message "login.menu.signin"/> <span class="sr-only">(current)</span></a></li>
