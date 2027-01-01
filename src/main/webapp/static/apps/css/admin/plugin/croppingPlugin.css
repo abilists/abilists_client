@@ -48,6 +48,17 @@
   margin-top: 15px;
 }
 
+.avatar-btns-plugin > .col-md-12 {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
 .avatar-btns-plugin .btn-group {
   margin-right: 5px;
+}
+
+.avatar-btns-plugin .btn-block {
+  display: inline-block;
+  width: auto;
 }

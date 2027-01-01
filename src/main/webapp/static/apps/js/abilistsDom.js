@@ -439,34 +439,261 @@ function postAjax(options) {
 	return xhr;
 }
 
+/**
+ * Enable drag-and-drop sorting for list or table items.
+ *
+ * @param targetId container id or element
+ * @param options sortable callbacks and item selector
+ */
 function initSortable(targetId, options) {
+	console.log("abilistsDom.js::initSortable::Initialize sortable items.");
 	var el = resolveEl(targetId);
 	if (!el) {
 		return;
 	}
 	options = options || {};
+	var itemSelector = options.items || 'li, tr';
 	var dragEl = null;
-	qsa(options.items || 'li, tr', el).forEach(function(item) {
-		item.setAttribute('draggable', 'true');
-		item.addEventListener('dragstart', function() {
-			dragEl = item;
+	var placeholder = null;
+	var startItems = [];
+	var startX = 0;
+	var startY = 0;
+	var offsetX = 0;
+	var offsetY = 0;
+	var dragging = false;
+	var originStyle = '';
+	var suppressClick = false;
+
+	function sortableItems() {
+		return qsa(itemSelector, el).filter(function(item) {
+			return item !== placeholder;
 		});
-		item.addEventListener('dragover', function(e) {
-			e.preventDefault();
+	}
+
+	function markSortableItems() {
+		sortableItems().forEach(function(item) {
+			item.setAttribute('draggable', 'false');
+			item.style.cursor = options.cursor || 'move';
 		});
-		item.addEventListener('drop', function(e) {
-			e.preventDefault();
-			if (dragEl && dragEl !== item) {
-				el.insertBefore(dragEl, item);
-				if (typeof options.change === 'function') {
-					options.change();
+	}
+
+	function findSortableItem(node) {
+		while (node && node !== el) {
+			if (node.nodeType === 1 && typeof node.matches === 'function' && node.matches(itemSelector) && el.contains(node)) {
+				return node;
+			}
+			node = node.parentNode;
+		}
+		return null;
+	}
+
+	function shouldIgnoreStart(node) {
+		while (node && node !== el) {
+			if (node.nodeType === 1) {
+				var tag = node.tagName;
+				if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+					return true;
 				}
-				if (typeof options.update === 'function') {
-					options.update();
+				if (node.classList && node.classList.contains('glyphicon')) {
+					return true;
 				}
 			}
+			node = node.parentNode;
+		}
+		return false;
+	}
+
+	function nearestSortableItem(clientX, clientY) {
+		var items = sortableItems();
+		var nearest = null;
+		var nearestDistance = Number.MAX_VALUE;
+		items.forEach(function(item) {
+			if (item === dragEl || item === placeholder) {
+				return;
+			}
+			var rect = item.getBoundingClientRect();
+			var distance = Math.abs(clientX - (rect.left + rect.width / 2)) + Math.abs(clientY - (rect.top + rect.height / 2));
+			if (distance < nearestDistance) {
+				nearestDistance = distance;
+				nearest = item;
+			}
 		});
+		return nearest;
+	}
+
+	function sortableUi(item) {
+		return {
+			item: {
+				toggleClass: function(className) {
+					toggleClassEl(item, className);
+				}
+			}
+		};
+	}
+
+	function sameItemOrder(leftItems, rightItems) {
+		if (leftItems.length !== rightItems.length) {
+			return false;
+		}
+		for (var i = 0; i < leftItems.length; i++) {
+			if (leftItems[i] !== rightItems[i]) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	function createPlaceholder(item) {
+		var itemPlaceholder = document.createElement(item.nodeName);
+		var style = window.getComputedStyle(item);
+		itemPlaceholder.className = item.className;
+		itemPlaceholder.style.visibility = 'hidden';
+		itemPlaceholder.style.float = style.float;
+		itemPlaceholder.style.width = item.offsetWidth + 'px';
+		itemPlaceholder.style.height = item.offsetHeight + 'px';
+		itemPlaceholder.style.margin = style.margin;
+		itemPlaceholder.style.boxSizing = style.boxSizing;
+		return itemPlaceholder;
+	}
+
+	function itemFromPoint(clientX, clientY) {
+		var node = document.elementFromPoint(clientX, clientY);
+		var item = findSortableItem(node);
+		if (item && item !== dragEl && item !== placeholder) {
+			return item;
+		}
+		return nearestSortableItem(clientX, clientY);
+	}
+
+	function movePlaceholder(clientX, clientY) {
+		var item = itemFromPoint(clientX, clientY);
+		if (!item || !placeholder) {
+			return;
+		}
+		var rect = item.getBoundingClientRect();
+		var dragIndex = startItems.indexOf(dragEl);
+		var itemIndex = startItems.indexOf(item);
+		var placeAfter;
+		if (dragIndex > -1 && itemIndex > -1 && dragIndex !== itemIndex) {
+			placeAfter = dragIndex < itemIndex;
+		} else if (rect.width > rect.height) {
+			placeAfter = clientX > rect.left + rect.width / 2;
+		} else {
+			placeAfter = clientY > rect.top + rect.height / 2;
+		}
+		if (placeAfter) {
+			if (placeholder !== item.nextSibling) {
+				el.insertBefore(placeholder, item.nextSibling);
+			}
+		} else if (placeholder.nextSibling !== item) {
+			el.insertBefore(placeholder, item);
+		}
+	}
+
+	function startDrag(e) {
+		var rect = dragEl.getBoundingClientRect();
+		dragging = true;
+		suppressClick = true;
+		startItems = sortableItems();
+		originStyle = dragEl.getAttribute('style') || '';
+		placeholder = createPlaceholder(dragEl);
+		el.insertBefore(placeholder, dragEl);
+		offsetX = e.clientX - rect.left;
+		offsetY = e.clientY - rect.top;
+		dragEl.style.position = 'fixed';
+		dragEl.style.zIndex = '10000';
+		dragEl.style.width = rect.width + 'px';
+		dragEl.style.left = rect.left + 'px';
+		dragEl.style.top = rect.top + 'px';
+		dragEl.style.margin = '0';
+		dragEl.style.opacity = '0.9';
+		dragEl.style.pointerEvents = 'none';
+		document.body.style.userSelect = 'none';
+		if (typeof options.start === 'function') {
+			options.start(e, sortableUi(dragEl));
+		}
+	}
+
+	function finishDrag(e) {
+		if (!dragEl) {
+			return;
+		}
+		if (dragging) {
+			if (placeholder && placeholder.parentNode) {
+				placeholder.parentNode.insertBefore(dragEl, placeholder);
+				placeholder.parentNode.removeChild(placeholder);
+			}
+			if (originStyle) {
+				dragEl.setAttribute('style', originStyle);
+			} else {
+				dragEl.removeAttribute('style');
+			}
+			dragEl.style.cursor = options.cursor || 'move';
+			document.body.style.userSelect = '';
+			if (!sameItemOrder(startItems, sortableItems())) {
+				if (typeof options.change === 'function') {
+					options.change(e, sortableUi(dragEl));
+				}
+				if (typeof options.update === 'function') {
+					options.update(e, sortableUi(dragEl));
+				}
+			}
+			if (typeof options.stop === 'function') {
+				options.stop(e, sortableUi(dragEl));
+			}
+		}
+		dragEl = null;
+		placeholder = null;
+		dragging = false;
+	}
+
+	markSortableItems();
+	if (window.MutationObserver) {
+		new MutationObserver(markSortableItems).observe(el, { childList: true, subtree: true });
+	}
+
+	el.addEventListener('mousedown', function(e) {
+		if (e.button !== 0 || shouldIgnoreStart(e.target)) {
+			return;
+		}
+		var item = findSortableItem(e.target);
+		if (!item) {
+			return;
+		}
+		dragEl = item;
+		startX = e.clientX;
+		startY = e.clientY;
+		dragging = false;
 	});
+
+	document.addEventListener('mousemove', function(e) {
+		if (!dragEl) {
+			return;
+		}
+		if (!dragging) {
+			if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) {
+				return;
+			}
+			startDrag(e);
+		}
+		e.preventDefault();
+		dragEl.style.left = (e.clientX - offsetX) + 'px';
+		dragEl.style.top = (e.clientY - offsetY) + 'px';
+		movePlaceholder(e.clientX, e.clientY);
+	});
+
+	document.addEventListener('mouseup', function(e) {
+		finishDrag(e);
+	});
+
+	document.addEventListener('click', function(e) {
+		if (!suppressClick) {
+			return;
+		}
+		suppressClick = false;
+		e.preventDefault();
+		e.stopPropagation();
+	}, true);
 }
 
 function sortableSerialize(targetId, key) {

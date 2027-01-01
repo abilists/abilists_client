@@ -39,6 +39,7 @@
 				<temp>/img/temp/</temp>
 			</img>
 			<files>/files/</files>
+			<tasks>/files/tasks/</tasks>
 			<temp>
 				<plugins>/temp/plugins/</plugins>
 				<posts>/temp/posts/</posts>

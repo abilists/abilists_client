@@ -30,10 +30,41 @@
 }
 
 /* Modal */
+.modal {
+	--bs-modal-width: 600px;
+}
 .modal-header {
 	background-color: #2980b9;
 	color: white;
     padding: 10px;
+	align-items: center;
+}
+.modal-header .modal-title {
+	margin-top: 0;
+	margin-bottom: 0;
+	line-height: 1.42857143;
+}
+.modal-header .close,
+.modal-delete .close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	color: #fff;
+	opacity: .85;
+	font-size: 28px;
+	line-height: 28px;
+	text-shadow: none;
+}
+.modal-header .close:hover,
+.modal-header .close:focus,
+.modal-delete .close:hover,
+.modal-delete .close:focus {
+	color: #fff;
+	opacity: 1;
 }
 .modal-delete {
 	background-color: red;

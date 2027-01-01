@@ -4,11 +4,13 @@ function validateConfirmePassword() {
 	var passwordId = document.getElementById("passwordId");
 	var password2Id = document.getElementById("password2Id");
 
-	if(isEmpty(currentPwdId.value)){
-		currentPwdId.style.border = "1px solid red";
-        return false;
-	} else {
-		currentPwdId.style.border = "";
+	if(currentPwdId){
+		if(isEmpty(currentPwdId.value)){
+			currentPwdId.style.border = "1px solid red";
+	        return false;
+		} else {
+			currentPwdId.style.border = "";
+		}
 	}
 
 	if(isEmpty(passwordId.value)){
